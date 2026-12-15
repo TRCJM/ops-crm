@@ -1,7 +1,7 @@
 node_modules
 .next
 out
-lib
+/functions/lib
 dist
 .env.local
 *.local
