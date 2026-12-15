@@ -1,0 +1,151 @@
+rules_version = '2';
+
+// Roles come from custom claims set by the syncClaims Cloud Function:
+//   token.role     = "Admin" | "Dispatcher" | "Field_Crew" | "Client"
+//   token.clientId = Clients/{id} for portal users
+// Cloud Functions use the Admin SDK and bypass these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function role() { return signedIn() ? request.auth.token.get('role', '') : ''; }
+    function isAdmin() { return role() == 'Admin'; }
+    function isDispatch() { return role() in ['Admin', 'Dispatcher']; }
+    function isCrew() { return role() == 'Field_Crew'; }
+    function isStaff() { return role() in ['Admin', 'Dispatcher', 'Field_Crew']; }
+    function isClient() { return role() == 'Client' && request.auth.token.get('clientId', '') != ''; }
+    function me() { return /databases/$(database)/documents/Users/$(request.auth.uid); }
+    function myClient() { return /databases/$(database)/documents/Clients/$(request.auth.token.clientId); }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function lockedThrough() {
+      return get(/databases/$(database)/documents/System/locks).data.lockedThroughWeekStart;
+    }
+
+    match /Users/{uid} {
+      allow read: if isStaff();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (request.auth.uid == uid && onlyChanges(['Phone_Number']));
+
+      // Wages: Admin and the worker themself only.
+      match /Private/{doc} {
+        allow read: if isAdmin() || request.auth.uid == uid;
+        allow write: if isAdmin();
+      }
+
+      // Weekly availability. Crew can edit only weeks after the lock
+      // (upcoming week locks Thursday 11 PM Pacific); dispatch can always edit.
+      match /Availability/{id} {
+        allow read: if isDispatch() || request.auth.uid == uid;
+        allow create: if isDispatch()
+          || (request.auth.uid == uid
+              && request.resource.data.Week_Start > lockedThrough()
+              && request.resource.data.Locked_At == null);
+        allow update: if isDispatch()
+          || (request.auth.uid == uid
+              && resource.data.Week_Start > lockedThrough()
+              && request.resource.data.Week_Start == resource.data.Week_Start
+              && request.resource.data.Locked_At == null);
+        allow delete: if isDispatch()
+          || (request.auth.uid == uid && resource.data.Week_Start > lockedThrough());
+      }
+    }
+
+    match /Clients/{clientId} {
+      allow read: if isDispatch() || (isCrew()) || (isClient() && request.auth.token.clientId == clientId);
+      allow write: if isDispatch();
+    }
+
+    match /Locations/{id} {
+      allow read: if isStaff() || (isClient() && resource.data.Client_ID == myClient());
+      allow create: if isDispatch() || (isClient() && request.resource.data.Client_ID == myClient());
+      allow update, delete: if isDispatch();
+    }
+
+    match /Jobs/{jobId} {
+      function assigned() { return isCrew() && me() in resource.data.Assigned_Crew; }
+      allow read: if isDispatch()
+        || assigned()
+        || (isClient() && resource.data.Client_ID == myClient());
+
+      // Portal "Request New Service" creates an unassigned job for the client's own account.
+      allow create: if isDispatch()
+        || (isClient()
+            && request.resource.data.Client_ID == myClient()
+            && request.resource.data.Status == 'Unassigned'
+            && request.resource.data.Assigned_Crew.size() == 0);
+
+      allow update: if isDispatch()
+        || (assigned()
+            && onlyChanges(['Status', 'Checklist', 'Completion_Photos', 'Client_Signature_URL', 'Signed_At',
+                            'GPS_Arrival_Stamp', 'Labor_Start_Time', 'Labor_End_Time',
+                            'Safety_Acknowledged_At', 'Completed_At'])
+            && request.resource.data.Status in ['Scheduled', 'En Route', 'In Progress', 'Completed']
+            // Arrival can only be stamped after the safety acknowledgment.
+            && (request.resource.data.get('GPS_Arrival_Stamp', null) == null
+                || request.resource.data.get('Safety_Acknowledged_At', null) != null));
+      allow delete: if isAdmin();
+    }
+
+    // Profit/cost data: never visible to crew or clients.
+    match /Job_Costing/{jobId} {
+      allow read: if isDispatch();
+      allow create, update: if isAdmin()
+        || (isDispatch() && (resource == null || onlyChanges(['Total_Materials_Cost']))
+            && request.resource.data.Total_Materials_Cost is number
+            && request.resource.data.Total_Materials_Cost >= 0);
+      allow delete: if isAdmin();
+    }
+
+    match /Financials/{id} {
+      allow read: if isDispatch() || (isClient() && resource.data.Client_ID == myClient());
+      allow create, update: if isDispatch();
+      allow delete: if isAdmin();
+    }
+
+    match /Checklist_Templates/{id} {
+      allow read: if isStaff();
+      allow write: if isDispatch();
+    }
+
+    match /Daily_Logs/{id} {
+      allow read: if isDispatch() || (isCrew() && resource.data.Driver_ID == me());
+      allow create: if isCrew()
+        && request.resource.data.Driver_ID == me()
+        && request.resource.data.Pre_Trip_Inspection_Passed == true
+        && request.resource.data.Start_Odometer is number
+        && request.resource.data.End_Odometer == null;
+      allow update: if isDispatch()
+        || (isCrew() && resource.data.Driver_ID == me()
+            && resource.data.Shift_Ended_At == null
+            && onlyChanges(['End_Odometer', 'Shift_Ended_At', 'Inspection_Notes'])
+            && (request.resource.data.End_Odometer == null
+                || request.resource.data.End_Odometer >= resource.data.Start_Odometer));
+    }
+
+    match /SMS_Threads/{id} {
+      allow read: if isDispatch();
+      allow update: if isDispatch() && onlyChanges(['Unread_By_Dispatch', 'Live_Takeover', 'Qualification_Stage', 'Client_ID', 'Job_ID']);
+      match /Messages/{m} {
+        allow read: if isDispatch();
+      }
+    }
+
+    match /Dispatch_Alerts/{id} {
+      allow read: if isDispatch();
+      allow update: if isDispatch() && onlyChanges(['Read']);
+    }
+
+    match /System/{doc} {
+      allow read: if signedIn() && doc in ['settings', 'locks'];
+      allow write: if isAdmin() && doc == 'settings';
+    }
+
+    // Integrations (QBO tokens), mail queue, sign-off tokens: functions only.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

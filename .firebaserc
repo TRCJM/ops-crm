@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "ops-crm-prod",
+    "demo": "demo-ops-crm"
+  }
+}

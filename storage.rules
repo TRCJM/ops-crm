@@ -1,0 +1,33 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function role() { return request.auth != null ? request.auth.token.get('role', '') : ''; }
+    function isDispatch() { return role() in ['Admin', 'Dispatcher']; }
+    function job(jobId) { return firestore.get(/databases/(default)/documents/Jobs/$(jobId)).data; }
+    function assigned(jobId) {
+      return role() == 'Field_Crew'
+        && /databases/(default)/documents/Users/$(request.auth.uid) in job(jobId).Assigned_Crew;
+    }
+    function ownsJob(jobId) {
+      return role() == 'Client'
+        && job(jobId).Client_ID == /databases/(default)/documents/Clients/$(request.auth.token.clientId);
+    }
+    function isImage() {
+      return request.resource.contentType.matches('image/.*') && request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Completion photos, checklist photos and signatures.
+    match /jobs/{jobId}/{kind}/{file} {
+      allow read: if isDispatch() || assigned(jobId) || ownsJob(jobId);
+      allow create: if (isDispatch() || assigned(jobId)) && kind in ['photos', 'signature'] && isImage();
+      allow delete: if isDispatch();
+    }
+
+    // Pre-trip inspection photos.
+    match /daily_logs/{uid}/{file} {
+      allow read: if isDispatch() || request.auth.uid == uid;
+      allow create: if request.auth.uid == uid && role() == 'Field_Crew' && isImage();
+    }
+  }
+}

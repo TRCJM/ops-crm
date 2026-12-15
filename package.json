@@ -1,0 +1,27 @@
+{
+  "name": "ops-crm",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "apps/web",
+    "functions"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "build": "npm run build -w packages/shared && npm run build -w functions && npm run build -w apps/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-ops-crm \"vitest run --config tests/rules/vitest.config.ts\"",
+    "emulators": "firebase emulators:start --project demo-ops-crm --import .emulator-data --export-on-exit",
+    "seed": "tsx scripts/seed.ts"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^22",
+    "esbuild": "^0.28.2",
+    "firebase-tools": "^15.40.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

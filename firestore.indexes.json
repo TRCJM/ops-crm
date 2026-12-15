@@ -1,0 +1,69 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "Jobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "Status", "order": "ASCENDING" },
+        { "fieldPath": "Requested_Timeline", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "Jobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "Scheduled_Date", "order": "ASCENDING" },
+        { "fieldPath": "Status", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "Jobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "Client_ID", "order": "ASCENDING" },
+        { "fieldPath": "Scheduled_Date", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "Jobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "Assigned_Crew", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "Scheduled_Date", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "Financials",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "Client_ID", "order": "ASCENDING" },
+        { "fieldPath": "Status", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "SMS_Threads",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "Phone_Number", "order": "ASCENDING" },
+        { "fieldPath": "Last_Message_At", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "Daily_Logs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "Driver_ID", "order": "ASCENDING" },
+        { "fieldPath": "Date", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "Dispatch_Alerts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "Read", "order": "ASCENDING" },
+        { "fieldPath": "Created_At", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
