@@ -57,6 +57,14 @@ jobs:
         run: |
           if [ -z "$SMS_FROM_NUMBER" ]; then echo "::warning::Repo variable SMS_FROM_NUMBER is not set; outbound SMS will be skipped."; fi
           echo "SMS_FROM_NUMBER=$SMS_FROM_NUMBER" >> functions/.env
+      - name: Check deploy credentials
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::Add repo secret FIREBASE_SERVICE_ACCOUNT (service-account JSON key). See README → Deploy."
+            exit 1
+          fi
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
