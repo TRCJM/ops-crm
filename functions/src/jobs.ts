@@ -102,7 +102,7 @@ export async function sendSignOffEmail(jobId: string) {
   }
   const settings = await getSettings();
   const token = await createSignOffToken(jobId);
-  const link = `${settings.Portal_Base_URL}/sign-off/${token}`;
+  const link = `${settings.Portal_Base_URL}/sign-off?t=${token}`;
   const photos = ((job.Completion_Photos ?? []) as string[])
     .slice(0, 12)
     .map((u) => `<img src="${escapeHtml(u)}" width="180" style="margin:4px;border-radius:6px" />`)
