@@ -3,7 +3,6 @@ node_modules
 out
 lib
 dist
-.env
 .env.local
 *.local
 .emulator-data
@@ -17,3 +16,4 @@ test-results
 playwright-report
 tsconfig.tsbuildinfo
 ops-crm-source.zip
+# functions/.env and apps/web/.env.production are committed on purpose (non-secret config)

@@ -1,0 +1,64 @@
+name: CI & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FIREBASE_PROJECT: ops-crm-prod-d673f
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Security rules tests (Firestore emulator)
+        run: npm run test:rules
+      - name: Typecheck
+        run: npx tsc --noEmit -p packages/shared && npx tsc --noEmit -p functions && npx tsc --noEmit -p apps/web
+      - name: Build functions
+        run: npm run build -w functions
+      - name: Build web
+        run: npm run build -w apps/web
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Add SMS sending number to function config
+        env:
+          SMS_FROM_NUMBER: ${{ vars.SMS_FROM_NUMBER }}
+        run: |
+          if [ -z "$SMS_FROM_NUMBER" ]; then echo "::warning::Repo variable SMS_FROM_NUMBER is not set; outbound SMS will be skipped."; fi
+          echo "SMS_FROM_NUMBER=$SMS_FROM_NUMBER" >> functions/.env
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Deploy rules, indexes, functions and hosting
+        run: npx firebase deploy --project "$FIREBASE_PROJECT" --non-interactive --force

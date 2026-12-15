@@ -9,7 +9,7 @@ export const QBO_ITEM_ID = defineString("QBO_ITEM_ID", { default: "1", descripti
 export const QBO_REDIRECT_URI = defineString("QBO_REDIRECT_URI", { default: "" });
 export const PUBLIC_WEBHOOK_BASE = defineString("PUBLIC_WEBHOOK_BASE", {
   default: "",
-  description: "Public base URL of the functions (used to verify Twilio signatures), e.g. https://us-central1-ops-crm-prod.cloudfunctions.net",
+  description: "Public base URL of the functions (used to verify Twilio signatures), e.g. https://us-central1-ops-crm-prod-d673f.cloudfunctions.net",
 });
 
 // Secrets (firebase functions:secrets:set NAME). In the emulator, put values in functions/.secret.local.
