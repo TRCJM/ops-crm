@@ -30,7 +30,9 @@ function Conversation({ thread }: { thread: Thread }) {
   useEffect(() => {
     if (thread.Unread_By_Dispatch) updateDoc(docRef("smsThreads", thread.id), { Unread_By_Dispatch: false }).catch(() => undefined);
   }, [thread.id, thread.Unread_By_Dispatch]);
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [msgs.data.length]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth" });
+  }, [msgs.data.length]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();

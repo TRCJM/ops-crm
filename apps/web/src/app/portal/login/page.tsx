@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink } from "firebase/auth";
 import { auth, call } from "@/lib/firebase";
@@ -18,6 +18,7 @@ export default function PortalLogin() {
   const [needEmail, setNeedEmail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const started = useRef(false);
 
   async function link(u = auth.currentUser) {
     if (!u) return;
@@ -42,6 +43,8 @@ export default function PortalLogin() {
   }
 
   useEffect(() => {
+    if (started.current) return; // a link can be used only once
+    started.current = true;
     if (isSignInWithEmailLink(auth, window.location.href)) {
       const saved = window.localStorage.getItem(EMAIL_KEY);
       if (saved) complete(saved);

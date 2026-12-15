@@ -27,11 +27,36 @@ export function availableRanges(av: AvailabilityDoc | undefined): [number, numbe
   return [[hhmmToMinutes(av.Start_Time), hhmmToMinutes(av.End_Time)]];
 }
 
+/** Assigns overlapping jobs to side-by-side lanes so none are hidden. */
+export function layoutLanes(jobs: JobDoc[]): Map<string, { lane: number; lanes: number }> {
+  const sorted = [...jobs].sort((a, b) => jobStartMin(a) - jobStartMin(b));
+  const out = new Map<string, { lane: number; lanes: number }>();
+  let cluster: { id: string; lane: number }[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    cluster.forEach((c) => out.set(c.id, { lane: c.lane, lanes: laneEnds.length }));
+    cluster = [];
+    laneEnds = [];
+  };
+  for (const j of sorted) {
+    const s = jobStartMin(j), e = jobEndMin(j);
+    if (s >= clusterEnd) flush();
+    let lane = laneEnds.findIndex((end) => end <= s);
+    if (lane === -1) lane = laneEnds.push(e) - 1;
+    else laneEnds[lane] = e;
+    cluster.push({ id: j.id, lane });
+    clusterEnd = Math.max(clusterEnd, e);
+  }
+  flush();
+  return out;
+}
+
 export function fitsAvailability(av: AvailabilityDoc | undefined, start: number, end: number): boolean {
   return availableRanges(av).some(([a, b]) => start >= a && end <= b);
 }
 
-function JobBlock({ job, crewUid, onOpen, onResize }: { job: JobDoc; crewUid: string; onOpen: (id: string) => void; onResize: (job: JobDoc, hours: number) => void }) {
+function JobBlock({ job, crewUid, lane, lanes, onOpen, onResize }: { job: JobDoc; crewUid: string; lane: number; lanes: number; onOpen: (id: string) => void; onResize: (job: JobDoc, hours: number) => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `job:${job.id}:${crewUid}`,
     data: { job, fromUid: crewUid },
@@ -61,8 +86,8 @@ function JobBlock({ job, crewUid, onOpen, onResize }: { job: JobDoc; crewUid: st
   return (
     <div
       ref={setNodeRef}
-      style={{ top: minToPx(start), height, zIndex: 1, opacity: isDragging ? 0.4 : 1 }}
-      className={`absolute inset-x-1 overflow-hidden rounded-md border border-l-4 border-slate-200 px-1.5 py-1 text-[11px] leading-tight shadow-sm ${SERVICE_COLORS[job.Service_Type] ?? "bg-white"} ${job.At_Risk_Flag ? "ring-2 ring-red-500" : ""}`}
+      style={{ top: minToPx(start), height, zIndex: 1, opacity: isDragging ? 0.4 : 1, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
+      className={`absolute overflow-hidden rounded-md border border-l-4 border-slate-200 px-1.5 py-1 text-[11px] leading-tight shadow-sm ${SERVICE_COLORS[job.Service_Type] ?? "bg-white"} ${job.At_Risk_Flag ? "ring-2 ring-red-500" : ""}`}
       data-testid={`job-block-${job.id}`}
     >
       <div {...listeners} {...attributes} className="h-full cursor-grab active:cursor-grabbing" onDoubleClick={() => onOpen(job.id)} onClick={() => onOpen(job.id)}>
@@ -99,6 +124,7 @@ function CrewColumn({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${crew.id}`, data: { uid: crew.id } });
   const ranges = availableRanges(availability);
+  const lanes = layoutLanes(jobs);
   // Gray out everything outside available ranges.
   const blocks: [number, number][] = [];
   let cursor = DAY_START;
@@ -116,7 +142,10 @@ function CrewColumn({
       {Array.from({ length: (DAY_END - DAY_START) / 60 }, (_, i) => (
         <div key={i} className="pointer-events-none absolute inset-x-0 border-t border-slate-100" style={{ top: i * 4 * SLOT_PX }} />
       ))}
-      {jobs.map((j) => <JobBlock key={j.id} job={j} crewUid={crew.id} onOpen={onOpen} onResize={onResize} />)}
+      {jobs.map((j) => {
+        const l = lanes.get(j.id) ?? { lane: 0, lanes: 1 };
+        return <JobBlock key={j.id} job={j} crewUid={crew.id} lane={l.lane} lanes={l.lanes} onOpen={onOpen} onResize={onResize} />;
+      })}
     </div>
   );
 }

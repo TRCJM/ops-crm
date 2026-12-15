@@ -11,7 +11,7 @@
     "build": "npm run build -w packages/shared && npm run build -w functions && npm run build -w apps/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
-    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-ops-crm \"vitest run --config tests/rules/vitest.config.ts\"",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-ops-crm \"vitest run --config tests/rules/vitest.config.ts\"",
     "emulators": "firebase emulators:start --project demo-ops-crm --import .emulator-data --export-on-exit",
     "seed": "tsx scripts/seed.ts"
   },
