@@ -27,20 +27,26 @@ Simulate an inbound text:
 curl -X POST http://127.0.0.1:5001/demo-ops-crm/us-central1/smsInbound -d From=+15557654321 -d Body=hi
 ```
 
-## Deploy (GitHub Actions → `ops-crm-prod-d673f`)
-Every push to `main` runs tests, then `firebase deploy` (rules, indexes, functions, hosting). Pull requests run tests only.
-Workflow: `.github/workflows/ci-deploy.yml`. Config is committed in `apps/web/.env.production` (public web config) and `functions/.env` (non-secret settings).
+## Deploy (Google Cloud Shell → `ops-crm-prod-d673f`)
+Before the first deploy (Firebase console): **Blaze** plan; Firestore and Storage created; Auth providers **Email/Password** and **Email link** on; Trigger Email extension on the `mail` collection.
 
-One-time setup:
-1. **Service account** (Google Cloud console → IAM → Service accounts → create, then Keys → add JSON key) with roles:
-   Firebase Admin, Cloud Functions Admin, Service Account User, Secret Manager Viewer, Cloud Scheduler Admin,
-   Cloud Tasks Admin, Artifact Registry Administrator, API Keys Viewer, Cloud Run Admin.
-   Save the JSON as repo secret **`FIREBASE_SERVICE_ACCOUNT`** (GitHub → Settings → Secrets and variables → Actions).
-2. Repo **variable** `SMS_FROM_NUMBER` = your Quo number in E.164 (e.g. `+15551234567`).
-3. Function secrets (`firebase functions:secrets:set NAME`): `QUO_API_KEY`, `QUO_WEBHOOK_SECRET`, `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET`,
-   `QBO_WEBHOOK_VERIFIER`, `MAPS_API_KEY`, and `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` (any placeholder value if you don't use Twilio).
-4. Firebase: Blaze plan; Firestore + Storage created; Auth providers **Email/Password** and **Email link** on;
-   Trigger Email extension on the `mail` collection.
+Open https://shell.cloud.google.com (signed in as the project owner) and paste:
+```bash
+git clone https://github.com/TRCJM/ops-crm && cd ops-crm && bash scripts/cloudshell-deploy.sh
+```
+To redeploy later: `cd ~/ops-crm && git pull && bash scripts/cloudshell-deploy.sh`.
+
+The script installs Node 22 and creates any missing function secret with the placeholder `UNSET`; the app treats `UNSET` as "not configured" and skips that integration. To add a real key, replace its placeholder, then run the script again:
+```bash
+printf '%s' 'YOUR_VALUE' | gcloud secrets versions add QUO_API_KEY --data-file=-
+```
+Secrets: `QUO_API_KEY`, `QUO_WEBHOOK_SECRET`, `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET`, `QBO_WEBHOOK_VERIFIER`, `MAPS_API_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`.
+Non-secret settings (including `SMS_FROM_NUMBER`) are in `functions/.env`; the public web config is in `apps/web/.env.production`.
+
+### Optional: auto-deploy from GitHub
+Every push to `main` runs tests (`.github/workflows/ci-deploy.yml`). Deploy is skipped unless the repo secret **`FIREBASE_SERVICE_ACCOUNT`** is set:
+a service-account JSON key (Google Cloud console → IAM → Service accounts) with roles Firebase Admin, Cloud Functions Admin, Service Account User,
+Secret Manager Viewer, Cloud Scheduler Admin, Cloud Tasks Admin, Artifact Registry Administrator, API Keys Viewer, Cloud Run Admin.
 
 After the first successful deploy:
 - App: https://ops-crm-prod-d673f.web.app — open `/setup` once to create the first admin, then **Settings** (business name, review link, Portal base URL = the app URL, **Connect QuickBooks**).

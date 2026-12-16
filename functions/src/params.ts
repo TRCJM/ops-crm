@@ -25,10 +25,14 @@ export const MAPS_API_KEY = defineSecret("MAPS_API_KEY");
 export const SMS_SECRETS = [TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, QUO_API_KEY, QUO_WEBHOOK_SECRET];
 export const QBO_SECRETS = [QBO_CLIENT_ID, QBO_CLIENT_SECRET];
 
+/** Placeholder stored by scripts/cloudshell-deploy.sh for secrets that aren't configured yet. */
+export const UNSET_SECRET = "UNSET";
+
 /** Reads a secret without throwing when it isn't configured (integration then no-ops). */
 export function secretValue(s: { value(): string }): string {
   try {
-    return s.value() || "";
+    const v = (s.value() || "").trim();
+    return v === UNSET_SECRET ? "" : v;
   } catch {
     return "";
   }
